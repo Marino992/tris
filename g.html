@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>TIC TAC TOE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Favicon con emoji cacca -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><text y=%2226%22 font-size=%2232%22>💩</text></svg>">
+<style>
+  body {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    height:100vh;
+    font-family:sans-serif;
+    background: linear-gradient(135deg, #fceabb, #ff6b6b);
+    margin:0;
+    padding:0;
+    transition: background 0.5s;
+  }
+  h1 { margin-bottom:20px; color:#fff; text-shadow:2px 2px 5px #333; }
+  #board {
+    display:grid;
+    grid-template-columns:repeat(3,100px);
+    grid-template-rows:repeat(3,100px);
+    gap:12px;
+  }
+  .cell {
+    width:100px;
+    height:100px;
+    background-color:#ffeaa7;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:3rem;
+    cursor:pointer;
+    border-radius:20px;
+    box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+    transition:0.3s all;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .cell:hover {
+    transform: scale(1.15) rotate(2deg);
+    background-color:#fab1a0;
+  }
+  #message {
+    margin-top:20px;
+    font-size:1.4rem;
+    font-weight:bold;
+    color:#fff;
+    text-shadow:1px 1px 2px #333;
+  }
+  button {
+    margin-top:10px;
+    padding:10px 30px;
+    font-size:1rem;
+    border:none;
+    border-radius:12px;
+    background-color:#6c5ce7;
+    color:white;
+    cursor:pointer;
+    transition:0.3s all;
+  }
+  button:hover { background-color:#341f97; }
+
+  @media (max-width:500px){
+    #board {
+      grid-template-columns: repeat(3,70px);
+      grid-template-rows: repeat(3,70px);
+      gap:8px;
+    }
+    .cell { font-size:2rem; width:70px; height:70px; }
+  }
+</style>
+</head>
+<body>
+<h1>TIC TAC TOE</h1>
+<div id="board"></div>
+<div id="message"></div>
+<button onclick="resetGame()">Reset</button>
+
+<script>
+const boardDiv = document.getElementById('board');
+const messageDiv = document.getElementById('message');
+let board = Array(9).fill('');
+let gameOver = false;
+const cpuErrorRate = 0.2; // 20% possibilità di errore
+
+// crea griglia
+for(let i=0;i<9;i++){
+  const cell = document.createElement('div');
+  cell.classList.add('cell');
+  cell.dataset.index = i;
+  cell.addEventListener('click', playerMove);
+  cell.addEventListener('touchstart', playerMove);
+  boardDiv.appendChild(cell);
+}
+
+// mosse utente
+function playerMove(e){
+  e.preventDefault();
+  const index = e.target.dataset.index;
+  if(board[index]==='' && !gameOver){
+    board[index]='X';
+    e.target.textContent='X';
+    if(checkWinner(board,'X')) return endGame('Hai vinto! 🎉');
+    if(board.every(c=>c!=='')) return endGame('Pareggio!');
+    setTimeout(cpuMove,100);
+  }
+}
+
+// mosse CPU
+function cpuMove(){
+  let move;
+  if(Math.random()<cpuErrorRate){
+    const avail = board.map((v,i)=>v===''?i:null).filter(v=>v!==null);
+    move = avail[Math.floor(Math.random()*avail.length)];
+  } else {
+    move = minimax(board,'O').index;
+  }
+  board[move]='O';
+  boardDiv.children[move].textContent='O';
+  if(checkWinner(board,'O')) return endGame('Ho vinto pezzo di merda 💩');
+  if(board.every(c=>c!=='')) return endGame('Pareggio!');
+}
+
+// controlla vincitore
+function checkWinner(b,p){
+  const combos = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+  return combos.some(c=>c.every(i=>b[i]===p));
+}
+
+// termina gioco
+function endGame(msg){
+  gameOver=true;
+  messageDiv.textContent=msg;
+  // flash background se CPU vince
+  if(msg.includes('💩')){
+    document.body.style.background='linear-gradient(135deg, #ff7675, #d63031)';
+  } else {
+    document.body.style.background='linear-gradient(135deg, #55efc4, #00b894)';
+  }
+}
+
+// reset
+function resetGame(){
+  board.fill('');
+  gameOver=false;
+  messageDiv.textContent='';
+  document.body.style.background='linear-gradient(135deg, #ffecd2, #ff6b6b)';
+  Array.from(boardDiv.children).forEach(c=>c.textContent='');
+}
+
+// MINIMAX
+function minimax(newBoard, player){
+  const availSpots = newBoard.map((v,i)=>v===''?i:null).filter(v=>v!==null);
+
+  if(checkWinner(newBoard,'X')) return {score:-10};
+  if(checkWinner(newBoard,'O')) return {score:10};
+  if(availSpots.length===0) return {score:0};
+
+  const moves = [];
+
+  for(let i=0;i<availSpots.length;i++){
+    const move = {};
+    move.index = availSpots[i];
+    newBoard[availSpots[i]] = player;
+
+    if(player==='O'){
+      const result = minimax(newBoard,'X');
+      move.score = result.score;
+    } else {
+      const result = minimax(newBoard,'O');
+      move.score = result.score;
+    }
+
+    newBoard[availSpots[i]]='';
+    moves.push(move);
+  }
+
+  let bestMove;
+  if(player==='O'){
+    let bestScore = -Infinity;
+    for(let i=0;i<moves.length;i++){
+      if(moves[i].score > bestScore){
+        bestScore = moves[i].score;
+        bestMove = moves[i];
+      }
+    }
+  } else {
+    let bestScore = Infinity;
+    for(let i=0;i<moves.length;i++){
+      if(moves[i].score < bestScore){
+        bestScore = moves[i].score;
+        bestMove = moves[i];
+      }
+    }
+  }
+  return bestMove;
+}
+</script>
+</body>
+</html>
